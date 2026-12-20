@@ -5,6 +5,13 @@ WinterDrop is a location-aware blood-donation coordination platform that helps *
 **Live website:** https://d2f86xionti4tm.cloudfront.net  
 **AWS region:** `ap-south-1` (Mumbai)
 
+## Demo video
+
+The original YouTube demo was taken down after the platform flagged the dummy addresses and phone numbers used during the demonstration as a potential privacy violation. We have therefore uploaded the videos to Google Drive.
+
+- **3-minute demo (sped-up version):** The original walkthrough is approximately 5 minutes long. This edited version is sped up to fit the 3-minute video limit specified in the instructions. [Watch the 3-minute demo](https://drive.google.com/file/d/1fM3DI5HWNok-l1IEWHtRo1sP9i45cwnl/view).
+- **5-minute demo (closer to original playback speed):** A longer version of the same walkthrough, with less speed-up for a more comfortable viewing experience. [Watch the 5-minute demo](https://drive.google.com/file/d/1-t1UUJ0zKNavZZVZ7xgvLXXpRF_-d88Z/view?usp=sharing).
+
 > **Important:** WinterDrop is a hackathon MVP for donor outreach and coordination. It is not a blood bank, medical provider, emergency service or clinical decision system. A pledge is not a completed donation or proof of medical eligibility. Qualified blood-bank professionals must perform donor screening, compatibility testing, clinical decisions and donation confirmation. For an emergency, contact the treating hospital and appropriate emergency services directly.
 
 ## Why winter?
