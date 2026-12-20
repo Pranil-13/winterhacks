@@ -1,22 +1,63 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: WinterDrop - serverless blood donation mobilizer MVP
+<<<<<<< HEAD
 Globals:
   Function:
     Runtime: python3.12
     Timeout: 20
+=======
+
+Parameters:
+  AllowedOrigins:
+    Type: String
+    Default: 'https://d2f86xionti4tm.cloudfront.net,http://localhost:5173,http://127.0.0.1:5173'
+    Description: Comma-separated frontend origins allowed by the Lambda API and bank-document upload bucket.
+  EnableSms:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+    Description: Keep false until India SMS sender registration, DLT templates and opt-out handling are configured.
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 30
+>>>>>>> efcc4ac (debugged)
     MemorySize: 256
     Environment:
       Variables:
         DONORS_TABLE: !Ref DonorsTable
         REQUESTS_TABLE: !Ref RequestsTable
         RESERVATIONS_TABLE: !Ref ReservationsTable
+<<<<<<< HEAD
         SNS_REGION: !Ref AWS::Region
         MAX_RADIUS_KM: '5'
         DEFAULT_REQUEST_HOURS: '24'
 Resources:
   FrontendBucket:
     Type: AWS::S3::Bucket
+=======
+        BANK_APPLICATIONS_TABLE: !Ref BankApplicationsTable
+        NOTIFICATIONS_TABLE: !Ref NotificationsTable
+        RESPONSES_TABLE: !Ref ResponsesTable
+        LAB_VISITS_TABLE: !Ref LabVisitsTable
+        BANK_DOCUMENTS_BUCKET: !Ref BankDocumentsBucket
+        USER_POOL_ID: !Ref UserPool
+        SNS_REGION: !Ref AWS::Region
+        NOTIFICATION_QUEUE_URL: !Ref NotificationQueue
+        ENABLE_SMS: !Ref EnableSms
+        ALLOWED_ORIGINS: !Ref AllowedOrigins
+        MAX_RADIUS_KM: '5'
+        DEFAULT_REQUEST_HOURS: '24'
+
+Resources:
+  # Private static-site bucket. CloudFront is the only reader.
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+>>>>>>> efcc4ac (debugged)
     Properties:
       BucketName: !Sub 'winterdrop-frontend-${AWS::AccountId}-${AWS::Region}'
       PublicAccessBlockConfiguration:
@@ -65,8 +106,13 @@ Resources:
             Cookies:
               Forward: none
           MinTTL: 0
+<<<<<<< HEAD
           DefaultTTL: 3600
           MaxTTL: 86400
+=======
+          DefaultTTL: 300
+          MaxTTL: 3600
+>>>>>>> efcc4ac (debugged)
         CustomErrorResponses:
           - ErrorCode: 403
             ResponsePagePath: /index.html
@@ -93,8 +139,55 @@ Resources:
             Condition:
               StringEquals:
                 AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${FrontendDistribution}'
+<<<<<<< HEAD
   DonorsTable:
     Type: AWS::DynamoDB::Table
+=======
+
+  # Private storage for blood-bank registration evidence only. Do not upload patient or donor medical records.
+  BankDocumentsBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: !Split [',', !Ref AllowedOrigins]
+            AllowedMethods: [POST, GET, HEAD]
+            AllowedHeaders: ['*']
+            ExposedHeaders: [ETag]
+            MaxAge: 3000
+
+  NotificationDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+
+  NotificationQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      # Lambda timeout is 90 seconds; keep queue visibility comfortably above 6x.
+      VisibilityTimeout: 600
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt NotificationDLQ.Arn
+        maxReceiveCount: 5
+
+  DonorsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+>>>>>>> efcc4ac (debugged)
     Properties:
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
@@ -112,8 +205,16 @@ Resources:
               KeyType: HASH
           Projection:
             ProjectionType: ALL
+<<<<<<< HEAD
   RequestsTable:
     Type: AWS::DynamoDB::Table
+=======
+
+  RequestsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+>>>>>>> efcc4ac (debugged)
     Properties:
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
@@ -123,6 +224,13 @@ Resources:
           AttributeType: S
         - AttributeName: createdAt
           AttributeType: S
+<<<<<<< HEAD
+=======
+        - AttributeName: bankUserId
+          AttributeType: S
+        - AttributeName: requesterUserId
+          AttributeType: S
+>>>>>>> efcc4ac (debugged)
       KeySchema:
         - AttributeName: requestId
           KeyType: HASH
@@ -135,8 +243,32 @@ Resources:
               KeyType: RANGE
           Projection:
             ProjectionType: ALL
+<<<<<<< HEAD
   ReservationsTable:
     Type: AWS::DynamoDB::Table
+=======
+        - IndexName: BankCreatedIndex
+          KeySchema:
+            - AttributeName: bankUserId
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: RequesterCreatedIndex
+          KeySchema:
+            - AttributeName: requesterUserId
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  ReservationsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+>>>>>>> efcc4ac (debugged)
     Properties:
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
@@ -144,13 +276,181 @@ Resources:
           AttributeType: S
         - AttributeName: donorId
           AttributeType: S
+<<<<<<< HEAD
+=======
+        - AttributeName: createdAt
+          AttributeType: S
+>>>>>>> efcc4ac (debugged)
       KeySchema:
         - AttributeName: requestId
           KeyType: HASH
         - AttributeName: donorId
           KeyType: RANGE
+<<<<<<< HEAD
   UserPool:
     Type: AWS::Cognito::UserPool
+=======
+      GlobalSecondaryIndexes:
+        - IndexName: DonorReservationsIndex
+          KeySchema:
+            - AttributeName: donorId
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  BankApplicationsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: applicationId
+          AttributeType: S
+        - AttributeName: applicantUserId
+          AttributeType: S
+        - AttributeName: status
+          AttributeType: S
+        - AttributeName: createdAt
+          AttributeType: S
+      KeySchema:
+        - AttributeName: applicationId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: ApplicantCreatedIndex
+          KeySchema:
+            - AttributeName: applicantUserId
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: StatusCreatedIndex
+          KeySchema:
+            - AttributeName: status
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  NotificationsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: notificationId
+          AttributeType: S
+        - AttributeName: donorId
+          AttributeType: S
+        - AttributeName: userId
+          AttributeType: S
+        - AttributeName: createdAt
+          AttributeType: S
+      KeySchema:
+        - AttributeName: notificationId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: DonorCreatedIndex
+          KeySchema:
+            - AttributeName: donorId
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: UserCreatedIndex
+          KeySchema:
+            - AttributeName: userId
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  ResponsesTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: requestId
+          AttributeType: S
+        - AttributeName: responderId
+          AttributeType: S
+        - AttributeName: responderCreatedAt
+          AttributeType: S
+      KeySchema:
+        - AttributeName: requestId
+          KeyType: HASH
+        - AttributeName: responderId
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: ResponderCreatedIndex
+          KeySchema:
+            - AttributeName: responderId
+              KeyType: HASH
+            - AttributeName: responderCreatedAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  LabVisitsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: visitId
+          AttributeType: S
+        - AttributeName: requesterUserId
+          AttributeType: S
+        - AttributeName: status
+          AttributeType: S
+        - AttributeName: technicianId
+          AttributeType: S
+        - AttributeName: createdAt
+          AttributeType: S
+      KeySchema:
+        - AttributeName: visitId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: RequesterCreatedIndex
+          KeySchema:
+            - AttributeName: requesterUserId
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: StatusCreatedIndex
+          KeySchema:
+            - AttributeName: status
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: TechnicianCreatedIndex
+          KeySchema:
+            - AttributeName: technicianId
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+>>>>>>> efcc4ac (debugged)
     Properties:
       UserPoolName: winterdrop-users
       AutoVerifiedAttributes: [email]
@@ -167,6 +467,10 @@ Resources:
           AttributeDataType: String
           Mutable: true
           Required: false
+<<<<<<< HEAD
+=======
+
+>>>>>>> efcc4ac (debugged)
   UserPoolClient:
     Type: AWS::Cognito::UserPoolClient
     Properties:
@@ -178,21 +482,50 @@ Resources:
         - ALLOW_USER_SRP_AUTH
         - ALLOW_REFRESH_TOKEN_AUTH
       PreventUserExistenceErrors: ENABLED
+<<<<<<< HEAD
+=======
+      AccessTokenValidity: 60
+      IdTokenValidity: 60
+      RefreshTokenValidity: 30
+      TokenValidityUnits:
+        AccessToken: minutes
+        IdToken: minutes
+        RefreshToken: days
+
+>>>>>>> efcc4ac (debugged)
   DonorsGroup:
     Type: AWS::Cognito::UserPoolGroup
     Properties:
       GroupName: DONORS
       UserPoolId: !Ref UserPool
+<<<<<<< HEAD
+=======
+
+>>>>>>> efcc4ac (debugged)
   BloodBanksGroup:
     Type: AWS::Cognito::UserPoolGroup
     Properties:
       GroupName: BLOOD_BANKS
       UserPoolId: !Ref UserPool
+<<<<<<< HEAD
+=======
+
+>>>>>>> efcc4ac (debugged)
   AdminsGroup:
     Type: AWS::Cognito::UserPoolGroup
     Properties:
       GroupName: ADMINS
       UserPoolId: !Ref UserPool
+<<<<<<< HEAD
+=======
+
+  LabTechsGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: LAB_TECHS
+      UserPoolId: !Ref UserPool
+
+>>>>>>> efcc4ac (debugged)
   Api:
     Type: AWS::Serverless::Api
     Properties:
@@ -200,6 +533,11 @@ Resources:
       Cors:
         AllowMethods: "'GET,POST,OPTIONS'"
         AllowHeaders: "'Content-Type,Authorization'"
+<<<<<<< HEAD
+=======
+        # API Gateway's REST API CORS setting is used for preflight. Lambda responses
+        # echo only origins in AllowedOrigins. Replace this with your exact site origin for production.
+>>>>>>> efcc4ac (debugged)
         AllowOrigin: "'*'"
       Auth:
         DefaultAuthorizer: CognitoAuthorizer
@@ -207,6 +545,10 @@ Resources:
         Authorizers:
           CognitoAuthorizer:
             UserPoolArn: !GetAtt UserPool.Arn
+<<<<<<< HEAD
+=======
+
+>>>>>>> efcc4ac (debugged)
   ApiFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -219,6 +561,7 @@ Resources:
             TableName: !Ref RequestsTable
         - DynamoDBCrudPolicy:
             TableName: !Ref ReservationsTable
+<<<<<<< HEAD
         - Statement:
             - Effect: Allow
               Action:
@@ -231,6 +574,54 @@ Resources:
                 - !GetAtt RequestsTable.Arn
                 - !GetAtt ReservationsTable.Arn
       Events:
+=======
+        - DynamoDBCrudPolicy:
+            TableName: !Ref BankApplicationsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref NotificationsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ResponsesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref LabVisitsTable
+        - Statement:
+            - Effect: Allow
+              # DynamoDBCrudPolicy covers ordinary PutItem/UpdateItem/Query calls,
+              # but it does NOT grant TransactWriteItems. Pledge, cancellation and
+              # donation-confirmation flows all use DynamoDB transactions.
+              Action: dynamodb:TransactWriteItems
+              Resource:
+                - !GetAtt DonorsTable.Arn
+                - !GetAtt RequestsTable.Arn
+                - !GetAtt ReservationsTable.Arn
+                - !GetAtt ResponsesTable.Arn
+                - !GetAtt LabVisitsTable.Arn
+                - !GetAtt NotificationsTable.Arn
+            - Effect: Allow
+              # The claim transaction also includes a donor-profile ConditionCheck.
+              Action: dynamodb:ConditionCheckItem
+              Resource: !GetAtt DonorsTable.Arn
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub '${BankDocumentsBucket.Arn}/bank-verification/*'
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub '${BankDocumentsBucket.Arn}/bank-verification/*'
+            - Effect: Allow
+              Action: sqs:SendMessage
+              Resource: !GetAtt NotificationQueue.Arn
+            - Effect: Allow
+              Action: cognito-idp:AdminAddUserToGroup
+              Resource: !GetAtt UserPool.Arn
+      Events:
+        Health:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /health
+            Method: GET
+            Auth:
+              Authorizer: NONE
+>>>>>>> efcc4ac (debugged)
         Proxy:
           Type: Api
           Properties:
@@ -243,6 +634,39 @@ Resources:
             RestApiId: !Ref Api
             Path: /
             Method: ANY
+<<<<<<< HEAD
+=======
+            Auth:
+              Authorizer: NONE
+
+  NotificationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/
+      Handler: app.notification_handler
+      Timeout: 90
+      MemorySize: 256
+      Policies:
+        - SQSPollerPolicy:
+            QueueName: !GetAtt NotificationQueue.QueueName
+        - DynamoDBReadPolicy:
+            TableName: !Ref DonorsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref RequestsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref NotificationsTable
+        - Statement:
+            - Effect: Allow
+              Action: sns:Publish
+              Resource: '*'
+      Events:
+        NotificationMessages:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt NotificationQueue.Arn
+            BatchSize: 1
+
+>>>>>>> efcc4ac (debugged)
   ExpirerFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -259,6 +683,10 @@ Resources:
           Properties:
             Schedule: rate(5 minutes)
             Enabled: true
+<<<<<<< HEAD
+=======
+
+>>>>>>> efcc4ac (debugged)
 Outputs:
   ApiUrl:
     Description: API Gateway endpoint
@@ -270,6 +698,7 @@ Outputs:
   Region:
     Value: !Ref AWS::Region
   FrontendBucketName:
+<<<<<<< HEAD
     Description: Private S3 bucket for the built frontend
     Value: !Ref FrontendBucket
   FrontendDistributionId:
@@ -278,3 +707,22 @@ Outputs:
   WebsiteUrl:
     Description: Public HTTPS website URL
     Value: !Sub 'https://${FrontendDistribution.DomainName}'
+=======
+    Value: !Ref FrontendBucket
+  FrontendDistributionId:
+    Value: !Ref FrontendDistribution
+  WebsiteUrl:
+    Value: !Sub 'https://${FrontendDistribution.DomainName}'
+  BankDocumentsBucketName:
+    Value: !Ref BankDocumentsBucket
+  NotificationQueueUrl:
+    Value: !Ref NotificationQueue
+  NotificationDeadLetterQueueUrl:
+    Value: !Ref NotificationDLQ
+  NotificationsTableName:
+    Value: !Ref NotificationsTable
+  ResponsesTableName:
+    Value: !Ref ResponsesTable
+  LabVisitsTableName:
+    Value: !Ref LabVisitsTable
+>>>>>>> efcc4ac (debugged)

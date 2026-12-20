@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # WinterDrop
 
 **Every drop matters.**
@@ -115,3 +116,90 @@ Do not rely on WinterDrop for emergency dispatch or as a substitute for contacti
 ---
 
 *WinterDrop is an MVP for coordinating blood donation pledges. It is not a medical service, blood bank, emergency service or substitute for professional clinical judgement.*
+=======
+# WinterDrop — Every Drop Matters
+
+WinterDrop is a community blood-request coordination portal. A person can create an account, complete a profile, request blood for themselves or someone they care for, and see responses from matching registered donors. Donors can express interest or decline a request. When a donor accepts, the person who created the request receives an alert and can accept or decline that offer.
+
+**Live website:** https://d2f86xionti4tm.cloudfront.net
+
+> **Important health and safety notice:** WinterDrop is a coordination MVP, not a medical provider, emergency service or clinical decision system. A donor's self-reported blood group is only an initial matching filter. It does not establish medical eligibility or transfusion compatibility. Licensed blood-bank professionals must perform all screening, testing, compatibility checks and donation procedures. A home visit option means preliminary sample collection or coordination only, where a licensed provider offers it; it is never a home blood-donation service. Actual donation and transfusion must take place under authorized clinical supervision.
+
+## Create an account
+
+1. Open the WinterDrop website and choose **Create an account**.
+2. Enter your email and a password that meets the displayed requirements.
+3. Complete your personal profile: name, age, gender, self-reported blood group, phone number and structured address.
+4. Choose whether you may donate, request blood, or both.
+5. Verify your email using the code sent by Cognito, then sign in.
+6. After signing in, open **Profile** in the top-right corner to review or update your details. Use the same menu to log out.
+
+The address form uses Address line 1, Address line 2, landmark, city, state, PIN/postal code and country. The public donor/request feed does not display a person's full street address or phone number.
+
+## Request blood
+
+1. Sign in and complete your profile. Make sure **I can create blood requests** is enabled in Profile.
+2. Open **Request blood**.
+3. Select the blood group needed, number of units and urgency. Recipient age and non-sensitive coordination notes are optional.
+4. Enter the address where coordination is needed, then submit.
+5. Track your request under **My requests**. When a matching donor selects **I'm interested**, WinterDrop records that response and sends an in-app alert to you.
+6. Review the donor's offer. Choose **Accept & choose visit** or **Decline offer**.
+7. When accepting, select one of the available follow-up options and a preferred date/time window:
+   - Home visit for preliminary sample collection, only where a licensed provider offers it.
+   - Appointment at a registered blood centre.
+   - Hospital coordination.
+8. The appointment remains pending until an authorized lab technician accepts it. If a technician declines, you can choose another visit option or time.
+
+Declining a donor's offer does not remove the request for other donors. It only records your decision about that particular offer.
+
+## Respond to nearby requests as a donor
+
+1. In Profile, enable **I may be available to donate** and **Show me in matching results when available**.
+2. Keep your self-reported blood group and address current.
+3. Open **Find blood requests**. WinterDrop shows open requests with the same self-reported blood group and matching postal code/city.
+4. Choose **I'm interested** to send an offer to the requester, or **Decline** to remove that request from your own action queue.
+5. A declined request remains available to other matching donors. Your decision does not cancel the request.
+
+**Location matching limitation:** The current address-only MVP matches on PIN/postal code + city + state. This is not an exact 5 km geospatial radius. Do not treat it as route distance or a guarantee of proximity. A geocoding provider would be needed for precise address-to-coordinate distance calculations.
+
+## Alerts and appointments
+
+- Open **Alerts** to see donor responses, appointment updates and other in-app notifications.
+- Unread alerts can be marked as read.
+- Open **Appointments** to view follow-up requests and their status.
+- An assigned technician can see the full address and contact number only after accepting the appointment.
+
+SMS is disabled by default. In-app alerts work independently of SMS consent and SMS availability.
+
+## Blood-bank and technician verification
+
+Ordinary users can self-register and create personal blood requests. Blood banks and lab technicians have additional permissions that are not self-selectable:
+
+- A blood-bank representative submits an institution application and uploads registration evidence (PDF, PNG or JPEG, maximum 5 MB).
+- An administrator reviews the application and grants the `BLOOD_BANKS` role only after verifying the institution.
+- A lab technician receives the `LAB_TECHS` role only after an administrator verifies their authorization and affiliation with a licensed provider.
+
+The upload feature is for institution registration evidence only. Do not upload patient records, donor medical records, test reports or unrelated identity documents.
+
+## Profile and privacy
+
+Your Profile contains your name, age, gender, self-reported blood group, phone number, address, request/donor preferences and SMS consent. Keep the information current. The complete street address and contact number are shared only with the account owner and, for a home/field appointment, the assigned verified technician after accepting the assignment.
+
+## Common statuses
+
+- **OPEN:** matching donors can respond.
+- **MATCHED:** the requester has accepted the required number of donor offers.
+- **EXPIRED:** the request passed its expiry time.
+- **DONOR_ACCEPTED:** a donor expressed interest; the requester still needs to decide.
+- **DECLINED_BY_DONOR:** that donor declined; the request remains available to other donors.
+- **REQUESTER_ACCEPTED:** the requester accepted that donor's offer and created a follow-up appointment request.
+- **REQUESTED:** a technician appointment is waiting for acceptance.
+- **TECH_ACCEPTED:** a verified technician accepted the appointment.
+- **TECH_DECLINED:** a technician could not take the appointment; the requester can reschedule.
+
+An accepted donor offer or appointment is not proof that blood was donated. Medical screening and the actual donation are handled by the licensed blood centre or hospital.
+
+## Need help?
+
+For account or application-verification problems, contact the WinterDrop project operator. For an urgent medical need, contact a licensed blood bank or emergency service directly; do not wait for an app response.
+>>>>>>> efcc4ac (debugged)
