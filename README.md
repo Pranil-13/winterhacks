@@ -1,77 +1,121 @@
-# WinterDrop — AWS Serverless MVP
+# WinterDrop
 
-WinterDrop connects donors who have explicitly opted into alerts with urgent requests from blood banks that have been independently verified by the project administrator.
+**Every drop matters.** WinterDrop is a serverless blood-donation mobilization MVP that helps verified blood banks publish urgent blood-group requests and reach nearby donors who have opted in to receive alerts.
 
-**This is a hackathon demonstration, not a clinical or operational blood-bank system.** A pledge is not a donation or a guarantee of medical eligibility. Blood-bank professionals must determine component compatibility, donor eligibility, testing, appointment acceptance and whether a donation was completed. Do not use this MVP for emergency dispatch or clinical decisions.
+**Live demo:** [https://d2f86xionti4tm.cloudfront.net](https://d2f86xionti4tm.cloudfront.net)  
+**AWS region:** `ap-south-1` (Mumbai)
 
-## What is included
+> **Safety notice:** WinterDrop is a hackathon MVP, not a clinical, transfusion-compatibility, or emergency-dispatch system. A pledge is only a reservation of interest; it is not a completed donation or proof of donor eligibility. Qualified blood-bank staff must independently determine donor eligibility, component compatibility, testing, appointment acceptance, and donation completion. Do not use this application to make clinical decisions or dispatch emergency care.
 
-- React + TypeScript + Vite frontend with Cognito sign-up, email confirmation and sign-in.
-- AWS SAM/CloudFormation infrastructure for Cognito, API Gateway, Lambda, three DynamoDB tables, SNS and scheduled expiry.
-- Authenticated donor profile creation and update.
-- Admin-controlled Cognito groups: `ADMINS` and `BLOOD_BANKS`.
-- Verified-bank request creation and bank-owned request dashboard.
-- Exact blood-group filtering and Haversine distance checks.
-- Consent-gated, best-effort SNS SMS notifications.
-- Atomic pledge creation and cancellation using DynamoDB transactions.
-- Bank-only donation confirmation using a transaction.
-- Automatic request expiry sweep every five minutes.
-- Offline backend logic tests.
+## Overview
 
-## Repository layout
+WinterDrop addresses a coordination problem: when a blood bank has an urgent shortage, it needs to reach relevant nearby donors without sending unnecessary alerts to everyone. The application lets a verified blood bank create a time-limited request, filters donors by exact self-reported blood group and geographic radius, and lets eligible donors pledge a slot. Requests stop accepting pledges when their target is reached or their expiry time passes.
+
+## Features
+
+### Donors
+- Sign up, verify an email address, and sign in with Amazon Cognito.
+- Create or update a donor profile with a self-reported blood group and location.
+- Set availability and explicitly opt in to SMS alerts.
+- View open requests that match the donor's exact blood group and fall within the request radius.
+- Pledge a donation slot; duplicate pledges and over-capacity claims are rejected.
+
+### Verified blood banks
+- Create time-limited urgent requests for a specific blood group and number of units.
+- Set the request location and matching radius.
+- View requests owned by the signed-in blood-bank account.
+- Review pledges and record donation confirmations.
+
+### Platform operations
+- Cognito groups control privileged access: `ADMINS` and `BLOOD_BANKS`.
+- DynamoDB transactions protect pledge, cancellation, and confirmation updates from partial writes.
+- EventBridge invokes an expiry Lambda every five minutes to close expired requests.
+- SNS SMS notifications are sent on a best-effort basis to matching donors who have explicitly opted in.
+- CloudFront serves the frontend over HTTPS from a private S3 bucket origin.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    Browser[React + Vite frontend] -->|Static assets| CF[Amazon CloudFront]
+    CF --> S3[Private Amazon S3 bucket]
+    Browser -->|Sign up / sign in| Cognito[Amazon Cognito User Pool]
+    Browser -->|JWT-authenticated API calls| APIGW[Amazon API Gateway]
+    APIGW -->|Cognito authorizer| Lambda[Amazon Lambda API - Python 3.12]
+    Lambda --> Donors[(DynamoDB Donors)]
+    Lambda --> Requests[(DynamoDB Requests)]
+    Lambda --> Reservations[(DynamoDB Reservations)]
+    Lambda --> SNS[Amazon SNS SMS]
+    Events[EventBridge schedule - every 5 minutes] --> Expirer[Expiry Lambda]
+    Expirer --> Requests
+```
+
+### Technology stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React 18, TypeScript, Vite |
+| Authentication | Amazon Cognito, AWS Amplify JavaScript v6 |
+| API | Amazon API Gateway REST API |
+| Application logic | AWS Lambda, Python 3.12, Boto3 |
+| Database | Amazon DynamoDB (on-demand billing) |
+| Notifications | Amazon SNS (SMS, best-effort) |
+| Scheduled expiry | Amazon EventBridge schedule + Lambda |
+| Static hosting | Private Amazon S3 bucket + CloudFront Origin Access Control |
+| Infrastructure | AWS SAM / AWS CloudFormation |
+
+## Repository structure
 
 ```text
 winterdrop/
-  backend/app.py             Lambda API and expiry handler
-  backend/requirements.txt   Lambda dependencies
-  backend/test_logic.py      Offline logic tests
-  frontend/src/App.tsx       React application
-  frontend/src/main.tsx      Amplify bootstrap
-  frontend/src/style.css     UI styling
-  template.yaml              AWS SAM infrastructure
-  configure_frontend.py      Pulls deployed stack outputs into frontend config
+├── backend/
+│   ├── app.py                       # Lambda API and expiry handler
+│   ├── requirements.txt              # Pinned Lambda dependencies
+│   └── test_logic.py                 # Offline backend logic tests
+├── frontend/
+│   ├── src/
+│   │   ├── App.tsx                   # Donor and blood-bank UI
+│   │   ├── main.tsx                  # Amplify configuration and React bootstrap
+│   │   ├── amplify_outputs.json      # Generated Cognito configuration
+│   │   └── style.css                 # Application styles
+│   ├── package.json
+│   └── package-lock.json
+├── setup_windows.ps1                 # Creates .venv and installs backend packages
+├── activate_windows.ps1              # Activates the project Python environment
+├── build_windows.ps1                 # Validates and builds the SAM application
+├── configure_frontend.py             # Generates frontend config from CloudFormation outputs
+├── deploy_frontend_windows.ps1       # Builds, uploads, and invalidates CloudFront
+├── samconfig.toml                    # SAM deployment defaults
+└── template.yaml                     # AWS infrastructure
 ```
 
 ## Prerequisites
 
-Install these before starting:
+- An AWS account and an IAM identity allowed to deploy the resources in `template.yaml`.
+- AWS CLI v2, configured for your account.
+- AWS SAM CLI.
+- Python 3.12 (64-bit) and the Windows Python Launcher (`py`).
+- Node.js 20 or newer and npm.
+- PowerShell on Windows.
+- Docker Desktop only when using `sam local` to emulate Lambda locally.
 
-1. AWS account and an IAM identity permitted to create CloudFormation stacks, IAM roles/policies, Lambda, API Gateway, Cognito, DynamoDB, SNS and EventBridge rules.
-2. AWS CLI v2.
-3. AWS SAM CLI.
-4. Python 3.12.
-5. Node.js 20 or newer and npm.
+The project is configured for `ap-south-1`. AWS usage can incur charges. Create an AWS Budget alert before deploying; a budget alert does not automatically stop resources. SNS SMS charges and limits are separate considerations.
 
-The commands below use `ap-south-1` (Mumbai). Confirm service availability and your account's SMS configuration before relying on SMS.
+## Run and deploy on Windows
 
-## A. Configure and verify AWS access
+Run commands from the repository root (the directory containing `template.yaml`).
 
-Open a terminal in the extracted `winterdrop` project directory:
+### 1. Configure AWS access
 
-```bash
+```powershell
 aws configure
 aws configure set region ap-south-1
 aws sts get-caller-identity
-sam --version
-python --version
-node --version
-npm --version
 ```
 
-`aws sts get-caller-identity` must return your AWS account and caller ARN. Do not paste access keys into source files, `.env` files, screenshots or GitHub. Do not commit AWS credentials.
+The final command should return the AWS account and caller ARN. Never place AWS access keys in source code, frontend variables, or GitHub.
 
-## B. Create the Python virtual environment (Windows PowerShell)
-
-The Lambda runtime in `template.yaml` is **Python 3.12**, so use Python 3.12 locally too. Do not use a global Python installation for this project. From the project root (the directory containing `template.yaml`), run:
-
-```powershell
-.\setup_windows.ps1
-. .\activate_windows.ps1
-```
-
-The setup script creates `.venv`, upgrades pip tooling inside it, installs the pinned backend requirements, runs the backend unit tests and compiles `app.py`. The activation script prepends `.venv\Scripts` to `PATH`; this is important because SAM's Python dependency builder needs to find both the matching Python interpreter and `pip` on `PATH`.
-
-If PowerShell blocks local scripts for this session, run:
+### 2. Create the Python environment and run backend tests
 
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
@@ -79,18 +123,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 . .\activate_windows.ps1
 ```
 
-Check that both commands resolve inside the project environment:
-
-```powershell
-python --version
-where.exe python
-pip --version
-where.exe pip
-```
-
-The first paths returned by `where.exe` should be under `winterdrop\.venv\Scripts`. The Python version should be 3.12.x. Keep using the same PowerShell window for SAM commands, or reactivate the environment in any new window.
-
-To rerun backend tests later:
+The setup script creates `.venv`, installs the pinned backend requirements, runs the offline unit tests, and compiles the Lambda handler. To run the tests again:
 
 ```powershell
 Push-Location backend
@@ -99,11 +132,11 @@ python -m py_compile app.py
 Pop-Location
 ```
 
-These tests check local logic only; they do not contact AWS or prove that deployed IAM, Cognito, DynamoDB transactions or SMS delivery work.
+These tests validate local logic only; they do not test live Cognito, DynamoDB, API Gateway, or SMS delivery.
 
-## C. Build and deploy the AWS backend
+### 3. Validate, build, and deploy AWS infrastructure
 
-From the project root, with `.venv` activated:
+For the first deployment:
 
 ```powershell
 sam validate --lint
@@ -111,186 +144,153 @@ sam build
 sam deploy --guided
 ```
 
-Do not run `sam build` from a terminal where the project `.venv` is not activated. If SAM reports that it cannot find a Python runtime containing pip, run `. .\activate_windows.ps1` and retry.
+Use the following initial values when prompted:
 
-Use these answers for the first deployment:
+| Prompt | Value |
+|---|---|
+| Stack name | `winterdrop` |
+| Region | `ap-south-1` |
+| Confirm changeset | `Y` |
+| Allow SAM to create IAM roles | `Y` |
+| Disable rollback | `N` |
+| Save configuration | `Y` |
 
-- Stack name: `winterdrop`
-- AWS Region: `ap-south-1`
-- Confirm changes before deploy: `Y`
-- Allow SAM CLI IAM role creation: `Y`
-- Disable rollback: `N`
-- Save arguments to SAM configuration: `Y`
+Review the CloudFormation changeset and IAM permissions before approving it. For later updates, run `sam validate --lint`, `sam build`, then `sam deploy` from the project root with the virtual environment activated.
 
-Review the change set and the IAM permissions before approving. The deployment creates billable AWS resources. DynamoDB uses on-demand billing; Lambda, API Gateway, SNS and other services may incur charges. Set an AWS Budget alert before testing. The SNS SMS spend limit is separate from an AWS Budget.
-
-After deployment, inspect outputs:
-
-```bash
-aws cloudformation describe-stacks \
-  --stack-name winterdrop \
-  --region ap-south-1 \
-  --query "Stacks[0].Outputs" \
-  --output table
-```
-
-You should see `ApiUrl`, `UserPoolId`, `UserPoolClientId`, `Region`, `FrontendBucketName`, `FrontendDistributionId` and `WebsiteUrl`. The stack provisions a private S3 bucket and a CloudFront HTTPS distribution; the bucket is not public. If the stack fails, open CloudFormation → `winterdrop` → Events and read the first `CREATE_FAILED` event. Do not repeatedly redeploy without fixing the first failure.
-
-## D. Configure and run the frontend locally
-
-Run this from the project root, not from `frontend/`:
+After deployment, inspect the stack outputs:
 
 ```powershell
-python configure_frontend.py winterdrop ap-south-1
+aws cloudformation describe-stacks --stack-name winterdrop --region ap-south-1 --query "Stacks[0].Outputs" --output table
+```
+
+The outputs include the API URL, Cognito User Pool ID, Cognito app-client ID, frontend S3 bucket, CloudFront distribution ID, and public website URL.
+
+### 4. Configure and run the frontend locally
+
+From the project root:
+
+```powershell
+python .\configure_frontend.py winterdrop ap-south-1
 Push-Location frontend
-npm install
+npm ci
 npm run build
 npm run dev
 ```
 
-Open the local URL Vite prints (usually `http://localhost:5173`). If the build fails, stop and fix it before deploying the website. `configure_frontend.py` reads CloudFormation outputs and writes:
+Open the local URL printed by Vite, usually `http://localhost:5173`. The local Vite frontend uses the deployed AWS API and Cognito resources created in the previous step; it is not a separate local database/backend mode.
 
-- `frontend/src/amplify_outputs.json`
-- `frontend/.env.local` with `VITE_API_URL`
+`configure_frontend.py` reads CloudFormation outputs and generates:
 
-Those files contain public Cognito client configuration and the API endpoint, not AWS secret access keys. The generated `amplify_outputs.json` follows the Amplify Gen 2 output-file schema: root `version: "1"` and lowercase `auth.aws_region`, `auth.user_pool_id`, and `auth.user_pool_client_id`. This is the format consumed by `Amplify.configure(outputs)`. Do not substitute the separate programmatic `Auth.Cognito` ResourcesConfig shape. Do not put secret AWS credentials in Vite variables; all `VITE_*` variables are visible to browsers.
+- `frontend/src/amplify_outputs.json` for Amplify Cognito configuration.
+- `frontend/.env.local` containing `VITE_API_URL`.
 
+These values are public client configuration, not AWS credentials. Never put access keys or other secrets in `VITE_*` variables; frontend variables are included in browser assets.
 
-### Repair an existing deployment that says “Auth UserPool not configured”
+### 5. Deploy the public website
 
-This error in the earlier repair package was caused by a mismatch between two different Amplify configuration formats. The frontend imports an `amplify_outputs.json` file and calls `Amplify.configure(outputs)`, so the file must use the Amplify Gen 2 output schema with `version: "1"` and lowercase snake_case auth fields. The corrected `configure_frontend.py` now generates that exact schema.
-
-If your `winterdrop` CloudFormation stack and CloudFront distribution already exist, **do not delete the stack and do not run `sam deploy` again just to fix this authentication error**. From the project root, run:
-
-```powershell
-python .\configure_frontend.py winterdrop ap-south-1
-.\deploy_frontend_windows.ps1
-```
-
-The deployment script re-reads the current AWS outputs, regenerates the corrected Cognito file, runs `npm ci` and `npm run build`, uploads the new `dist` folder to the existing private S3 bucket, and invalidates CloudFront. After it completes, open the existing `WebsiteUrl` in an Incognito window or hard-refresh with `Ctrl+Shift+R`.
-
-### Publish the website to AWS (S3 + CloudFront)
-
-After the backend stack has been deployed/updated and the outputs above exist, run this from the project root in PowerShell:
+After the backend stack has been deployed and the outputs exist, return to the project root and run:
 
 ```powershell
 .\deploy_frontend_windows.ps1
 ```
 
-The script reads the stack outputs, writes the Cognito/API configuration, runs `npm ci` and `npm run build`, uploads `frontend\dist` to the private S3 bucket, and invalidates CloudFront. The public HTTPS address is the `WebsiteUrl` stack output. The first CloudFront deployment can take several minutes. If your IAM identity cannot create CloudFront/S3 resources, ask the account administrator to grant the required CloudFormation permissions rather than making the bucket public.
+The script reads the current CloudFormation outputs, regenerates the Cognito/API configuration, installs the locked frontend dependencies with `npm ci`, runs the production build, uploads `frontend\dist` to the private S3 bucket, and invalidates CloudFront. The public HTTPS URL is the stack's `WebsiteUrl` output.
 
-## E. Create the first admin account
+## User roles and onboarding
 
-1. In the web app, select **Create account**.
-2. Use an email address you control and a password that meets the Cognito password policy.
-3. Retrieve the email verification code and verify the account.
-4. Sign in once, then sign out.
-5. In a separate terminal, set the User Pool ID from the stack output and add this user to the `ADMINS` group:
+New accounts can self-register as ordinary users, but the frontend does not let users grant themselves bank or administrator privileges. An administrator must independently verify the institution and assign the Cognito group using AWS CLI.
 
-```bash
-aws cognito-idp admin-add-user-to-group \
-  --user-pool-id YOUR_USER_POOL_ID \
-  --username admin@example.com \
-  --group-name ADMINS \
-  --region ap-south-1
+### 1. Create the first administrator
+
+1. Open the deployed website and create an account using an email address you control.
+2. Complete email verification and sign in once.
+3. From an authenticated AWS CLI session, add the account to the `ADMINS` group:
+
+```powershell
+$PoolId = aws cloudformation describe-stacks --stack-name winterdrop --region ap-south-1 --query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text
+aws cognito-idp admin-add-user-to-group --user-pool-id $PoolId --username "admin@example.com" --group-name ADMINS --region ap-south-1
 ```
 
-The username is normally the email because the pool uses email as its username attribute. Sign out and sign in again after group membership changes so the new ID token contains the group claim.
+4. Sign out and sign back in so the refreshed Cognito token includes the group claim.
 
-## F. Verify and onboard a blood bank
+### 2. Verify and onboard a blood bank
 
-1. Independently verify the institution and the representative. For a demo, use a clearly labelled test institution; do not impersonate a real blood bank.
-2. Have the representative create an account and verify its email.
-3. Add that account to `BLOOD_BANKS` using the admin AWS identity:
+1. Independently verify the blood bank and its representative. For a demo, use a clearly labelled test institution; do not impersonate a real institution.
+2. Have the representative register and verify their email.
+3. Assign the `BLOOD_BANKS` group using the administrator's AWS identity:
 
-```bash
-aws cognito-idp admin-add-user-to-group \
-  --user-pool-id YOUR_USER_POOL_ID \
-  --username bank@example.com \
-  --group-name BLOOD_BANKS \
-  --region ap-south-1
+```powershell
+aws cognito-idp admin-add-user-to-group --user-pool-id $PoolId --username "bank@example.com" --group-name BLOOD_BANKS --region ap-south-1
 ```
 
-4. Sign out and back in as the bank user.
-5. Open **Blood bank**, enter the institution name and its coordinates, choose the requested blood group, units and radius, then publish.
+4. Sign out and sign back in as the bank user. The Blood bank tab can now create requests and review its own requests.
 
-Only an administrator with AWS permissions should manage Cognito groups. The website does not allow users to self-assign bank or admin privileges.
+### 3. Register a donor profile
 
-## G. Onboard a donor
-
-1. Create a separate donor account and verify the email.
+1. Register a separate donor account and verify the email.
 2. Sign in and open **My donor profile**.
-3. Select the donor's self-reported blood group.
-4. Enter a phone number in E.164 format, e.g. `+919876543210`, only if they choose SMS alerts.
-5. Tick the explicit SMS-consent checkbox only after reading the consent wording.
-6. Use **Use my current location** or enter coordinates. Browser geolocation requires localhost or HTTPS and user permission.
-7. Save the profile.
+3. Select the self-reported blood group and enter coordinates or use the browser's current-location control. Geolocation requires HTTPS or localhost and the user's permission.
+4. Enter a phone number in E.164 format (for example, `+919876543210`) only when opting in to SMS alerts.
+5. Enable SMS consent only after reading the consent statement, then save the profile.
 
-The app currently uses exact blood-group equality as a conservative notification/claim filter. It is not a compatibility determination. A blood bank must assess actual compatibility and eligibility using its clinical procedures.
+## API routes
 
-## H. End-to-end acceptance test
+All application routes are protected by the Cognito authorizer in the current SAM template. The root path `/` is not an application page; use the CloudFront website URL for the frontend.
 
-Use two separate browser profiles or one normal and one private window so donor and bank sessions do not overwrite each other.
+| Method | Route | Access | Purpose |
+|---|---|---|---|
+| `GET` | `/health` | Authenticated | API health response |
+| `GET` | `/donors/me` | Authenticated | Get the signed-in donor profile |
+| `POST` | `/donors` | Authenticated | Create or update donor profile |
+| `GET` | `/requests` | Authenticated | List open requests visible to the signed-in user |
+| `POST` | `/requests` | `BLOOD_BANKS` | Create an urgent request |
+| `GET` | `/banks/requests` | `BLOOD_BANKS` | List the bank's own requests |
+| `GET` | `/requests/{requestId}` | Authenticated | Get request details / own reservation; bank owner can view reservations |
+| `POST` | `/requests/{requestId}/claim` | Authenticated donor profile | Pledge a donation slot |
+| `POST` | `/requests/{requestId}/cancel` | Authenticated donor | Cancel a pledge |
+| `POST` | `/requests/{requestId}/confirm` | `BLOOD_BANKS` (owner only) | Confirm a completed donation |
 
-1. Sign in as the verified bank user and publish a test request for one unit, using a clearly identified demo/test scenario and coordinates near the donor.
-2. Sign in as the donor, save a matching blood group and nearby coordinates, and open **Urgent requests**.
-3. Confirm the request appears only when the donor matches the request blood group and is within the radius.
-4. Click **Pledge a donation slot** once. The counter should increase.
-5. Try to pledge again from the same donor. The API should reject the duplicate.
-6. Try with a different blood group or a donor outside the radius. The API should reject the claim.
-7. For a request with one required unit, verify the request closes after the first successful pledge and cannot be overbooked.
-8. Sign in as the bank and confirm the donor only after a real test appointment/donation simulation. Confirmation changes the reservation status and increments the confirmed counter atomically.
-9. Test expiry by creating a short-lived request (the current UI sets 24 hours; for a test, use the API with `hoursOpen: 1`) and invoke the expiry Lambda manually after its expiry, or wait for the five-minute scheduled run.
-10. Review Lambda logs in CloudWatch and API Gateway responses if any step fails.
+## End-to-end test checklist
 
-To manually invoke the expiry Lambda, find its physical name:
+Use separate browser profiles or an Incognito window for the donor and bank accounts so their sessions do not overwrite each other. Use clearly labelled test requests and consenting test accounts only.
 
-```bash
-aws cloudformation list-stack-resources \
-  --stack-name winterdrop --region ap-south-1 \
-  --query "StackResourceSummaries[?ResourceType=='AWS::Lambda::Function'].PhysicalResourceId" \
-  --output table
-```
+1. Create and verify a donor account; save a donor profile with a test location.
+2. Create and verify a second account; assign it to `BLOOD_BANKS` after verifying it is a test institution.
+3. Sign in as the bank and publish a one-unit test request near the donor, using the same blood-group label.
+4. Sign in as the donor and verify the request appears in the urgent-request feed.
+5. Pledge once and verify the pledged counter increases.
+6. Attempt a duplicate pledge and verify the API rejects it.
+7. Try a mismatched blood group or out-of-radius donor and verify the claim is rejected.
+8. Confirm that the request stops accepting pledges once its target is reached.
+9. Sign in as the bank and record confirmation only for a completed test donation workflow.
+10. Review Lambda logs in CloudWatch if any API operation fails.
 
-Invoke the function whose logical resource is `ExpirerFunction` (use `describe-stack-resource` if needed):
+Request expiry runs on a five-minute EventBridge schedule. The application UI creates requests with a 24-hour lifetime; the backend accepts a configurable expiry of up to 24 hours.
 
-```bash
-aws lambda invoke --function-name YOUR_EXPIRER_FUNCTION_NAME \
-  --payload '{}' --region ap-south-1 response.json
-cat response.json
-```
+## Notifications and operational notes
 
-## I. SMS setup caveats
+SNS notifications are best-effort and should never be the only way a donor discovers a request. Delivery depends on AWS SMS account status, regional availability, spend limits, origination identity, destination-country rules, and applicable Indian telecom/DLT registration. Before sending any SMS, configure SNS spending controls and complete required registration. Test only with people who explicitly consent. The MVP stores a consent flag but does not implement a complete inbound `STOP`/unsubscribe lifecycle.
 
-SMS is best-effort and must not be the only way a donor learns about a request. SNS SMS availability, spend limits, origination identity, production access, destination-country restrictions and India telecom/DLT requirements can prevent delivery. Before any real SMS:
+## Security, privacy, and clinical limitations
 
-- Configure SNS SMS preferences and an appropriate monthly spend limit.
-- Confirm the AWS account has SMS production access in the chosen region.
-- Complete the applicable Indian sender/template/telecom registration requirements.
-- Test delivery only with consenting team members and monitor spend.
-- Implement and test an operational opt-out process before public use. The MVP stores consent state, but does not yet implement a complete inbound STOP webhook/opt-out lifecycle.
+- The current API template uses permissive CORS (`*`) for hackathon development. Restrict it to the deployed frontend origin before wider public use.
+- Donor phone numbers and precise coordinates are stored in DynamoDB. Add a formal privacy notice, retention/deletion process, audit logging, and a security review before onboarding real people.
+- Donor matching uses exact blood-group equality and straight-line Haversine distance. This is a conservative filtering mechanism, not transfusion compatibility or a clinical eligibility assessment.
+- The MVP does not validate medical eligibility, blood-component compatibility, laboratory results, or actual blood inventory.
+- SMS fan-out is synchronous and best-effort. A production system should add an asynchronous queue, retries, dead-letter handling, rate limits, abuse monitoring, and operational support.
+- The UI is intentionally an MVP. It does not include a full appointment calendar, complete admin portal, bank-document verification workflow, or full donor history/opt-out management.
 
-## J. Hosting the frontend
+## Cost management and teardown
 
-The backend deployment does not host the React website. First prove it locally with `npm run build`. Then deploy `frontend/` to AWS Amplify Hosting (connect a Git repository and set the app root to `frontend`, build command `npm run build`, artifact directory `dist`) or another static host. Make sure the configured `amplify_outputs.json` and `VITE_API_URL` are present at build time. For public use, restrict API CORS to the actual frontend origin rather than `*`, add a privacy notice, rate limiting/WAF, audit logs, backups, retention/deletion controls and security review.
+AWS services used by this stack can incur charges, including CloudFront, S3, API Gateway, Lambda, DynamoDB, CloudWatch, and SNS SMS. Set a budget alert and monitor SMS spending separately. To remove the CloudFormation stack after testing (this deletes the stack's resources and may remove test data), run:
 
-## Known limitations (do not represent as production-ready)
-
-- Donor matching queries the blood-group GSI and computes distances in Lambda. This is acceptable only for a small hackathon dataset; it is not a scalable geospatial index.
-- SMS fan-out is synchronous best-effort. Production should use an asynchronous queue, retry policy and dead-letter queue.
-- The current frontend is a demo UI: it does not provide a full appointment calendar, donor pledge history/cancellation UI, bank document-verification workflow, complete admin portal, or inbound SMS opt-out processing.
-- Donor coordinates and phone numbers are stored in DynamoDB. Public request responses omit exact coordinates and internal bank user IDs, but production requires a full privacy/security review, encryption/key policy review, retention policy and deletion workflow.
-- The default API authorizer protects all API routes, including `/health`.
-- The API currently uses permissive CORS for local hackathon development. Restrict it before public deployment.
-- The app does not validate donor medical eligibility, blood component compatibility, test results, or actual blood inventory.
-
-## Tear down to stop ongoing resource charges
-
-Only do this after deciding that no test data is needed:
-
-```bash
+```powershell
 aws cloudformation delete-stack --stack-name winterdrop --region ap-south-1
 aws cloudformation wait stack-delete-complete --stack-name winterdrop --region ap-south-1
 ```
 
-Check SNS SMS spend, CloudWatch log retention and any separately created Amplify Hosting resources; resources created outside this CloudFormation stack may need separate deletion.
+Review retained or separately created resources and billing before considering teardown complete.
+
+---
+
+Built as a winter-season hackathon MVP. Contributions and issue reports are welcome.
