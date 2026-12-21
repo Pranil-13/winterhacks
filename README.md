@@ -6,7 +6,7 @@ WinterDrop is a location-aware blood-donation coordination platform that helps *
 **AWS region:** `ap-south-1` (Mumbai)
 
 ## Demo video
-
+Update: The YouTube takedown was resolved after the appeal. Here is the unlisted youtube video link -> https://www.youtube.com/watch?v=Y2oAwFRM1zU
 The original YouTube demo was taken down after the platform flagged the dummy addresses and phone numbers used during the demonstration as a potential privacy violation. We have therefore uploaded the videos to Google Drive.
 
 - **3-minute demo (sped-up version):** The original walkthrough is approximately 5 minutes long. This edited version is sped up to fit the 3-minute video limit specified in the instructions. [Watch the 3-minute demo](https://drive.google.com/file/d/1fM3DI5HWNok-l1IEWHtRo1sP9i45cwnl/view).
